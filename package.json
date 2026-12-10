@@ -1,0 +1,10 @@
+{
+  "name": "webbing",
+  "productName": "webbing",
+  "version": "0.1.0",
+  "description": "webbing: ボードの写真を保存して、一覧で見るだけのアプリ",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": { "start": "electron .", "test": "node test/store-test.js" },
+  "devDependencies": { "electron": "^45.4.1" }
+}

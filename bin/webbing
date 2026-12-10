@@ -1,0 +1,4 @@
+#!/bin/sh
+# webbing を起動する（インストール先のどこから呼んでも動く）
+here=$(dirname "$(readlink -f "$0")")/..
+cd "$here" && exec ./node_modules/.bin/electron . "$@"

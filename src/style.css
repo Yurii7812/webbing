@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,"Noto Sans CJK JP",sans-serif;color:#222;background:#fff}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #e5e5e5;position:sticky;top:0;background:#fff}
+h1{font-size:18px;margin:0}#count{color:#888;font-size:13px}.sp{flex:1}
+button{font:inherit;padding:6px 14px;border:1px solid #222;background:#222;color:#fff;border-radius:6px;cursor:pointer}
+button.ghost{background:#fff;color:#222}button.danger{background:#fff;color:#b00020;border-color:#b00020}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;padding:16px}
+.card{border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;cursor:pointer;background:#fafafa}
+.card:hover{border-color:#222}
+.card img{width:100%;height:150px;object-fit:cover;display:block;background:#eee}
+.card .t{padding:6px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .d{padding:0 10px 8px;font-size:12px;color:#888}
+#empty{text-align:center;color:#888;margin-top:80px}
+#view{position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;gap:8px;padding:12px 16px;overflow:auto}
+#view .bar{display:flex}
+#big{max-width:100%;max-height:62vh;object-fit:contain;align-self:center;background:#f4f4f4}
+#view input,#view textarea{font:inherit;padding:8px;border:1px solid #ddd;border-radius:6px;width:100%}
+#view textarea{min-height:90px;resize:vertical}
+#drop{position:fixed;inset:0;background:rgba(255,255,255,.9);border:4px dashed #222;display:flex;align-items:center;justify-content:center;font-size:22px;z-index:9}

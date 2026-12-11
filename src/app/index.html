@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws://127.0.0.1:*" />
     <title>webbing</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
@@ -27,6 +27,12 @@
       .wl-foot { max-width: 980px; margin: 18px auto 0; color: var(--muted); font-size: 12px; }
       .tb-title { background: none; border: 0; font-weight: 600; font-size: 15px; padding: 4px 10px; border-radius: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; color: inherit; }
       .tb-title:hover { background: var(--accent-soft); }
+      .web-msg { padding: 2em; color: var(--muted); }
+      .web-colors { display: flex; gap: 8px; margin: 10px 0 14px; }
+      .web-color { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+      .web-color.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
+      .tbtn.on { background: var(--accent-soft); border-color: var(--accent); }
+      .tb-right .shared-people { margin-right: 6px; }
     </style>
   </head>
   <body>

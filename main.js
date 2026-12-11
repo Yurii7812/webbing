@@ -1,10 +1,15 @@
-const { app, BrowserWindow, shell, session } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain } = require('electron');
 const path = require('path');
+const { ShareServer } = require('./src/share-server');
+let share = null;
+ipcMain.handle('share:start', (_e, state) => (share ??= new ShareServer(path.join(app.getPath('userData'), 'bin'), path.join(__dirname, 'dist'))).start(state));
+ipcMain.handle('share:stop', async () => { if (share) { const s = share; share = null; await s.stop(); } });
+app.on('before-quit', () => { share?.stop(); });
 function create() {
   const win = new BrowserWindow({
     width: 1200, height: 800, backgroundColor: '#f6f6f4', title: 'webbing',
     icon: path.join(__dirname, 'assets', 'icon.png'), autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   win.loadFile(path.join(__dirname, 'dist', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });

@@ -303,36 +303,25 @@ async function savePng(): Promise<void> {
   const url = shareUrl(packed);
   const qr = qrFits(url) ? makeQr(url) : null;
   const board = await boardImage(2);
-  // 下に細い帯をつけて、右にQR(小さめ)・左に説明を置く
+  // 右上に、目立たないように小さくQRを置く(枠や帯は付けない。ボードの地の色の上に直接)
+  const bgPx = board.getContext("2d")!.getImageData(0, 0, 1, 1).data;
+  const dark = (bgPx[0] * 299 + bgPx[1] * 587 + bgPx[2] * 114) / 1000 < 128;
   const cnt = qr ? qr.getModuleCount() : 0;
-  const quiet = 3;
-  const cell = qr ? Math.max(3, Math.min(5, Math.floor(300 / (cnt + quiet * 2)))) : 0;
+  const quiet = 2;
+  const cell = qr ? Math.max(3, Math.min(4, Math.floor(240 / (cnt + quiet * 2)))) : 0;
   const qs = qr ? (cnt + quiet * 2) * cell : 0;
-  const W = Math.max(board.width, qs + 520);
-  const footH = Math.max(qs + 28, 110);
   const c = document.createElement("canvas");
-  c.width = W;
-  c.height = board.height + footH;
+  c.width = board.width;
+  c.height = board.height + qs;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = `rgb(${bgPx[0]},${bgPx[1]},${bgPx[2]})`;
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(board, Math.round((W - board.width) / 2), 0);
-  const fy = board.height;
-  ctx.fillStyle = "#f4f4f2";
-  ctx.fillRect(0, fy, W, footH);
+  ctx.drawImage(board, 0, qs);
   if (qr) {
-    const qx = W - qs - 14, qy = fy + Math.round((footH - qs) / 2);
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(qx, qy, qs, qs);
-    ctx.fillStyle = "#000";
-    for (let r = 0; r < cnt; r++) for (let q = 0; q < cnt; q++) if (qr.isDark(r, q)) ctx.fillRect(qx + (q + quiet) * cell, qy + (r + quiet) * cell, cell, cell);
+    const qx = c.width - qs - 8;
+    ctx.fillStyle = dark ? "#d8d8d4" : "#1f1f1f";
+    for (let r = 0; r < cnt; r++) for (let q = 0; q < cnt; q++) if (qr.isDark(r, q)) ctx.fillRect(qx + (q + quiet) * cell, (r + quiet) * cell, cell, cell);
   }
-  ctx.fillStyle = "#6d6d68";
-  ctx.font = "26px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("webbing", 24, fy + footH / 2 - 8);
-  ctx.font = "20px sans-serif";
-  ctx.fillText(qr ? "右のQRを読み取ると、このボードが開きます" : "この画像を webbing で開くと、ボードを取り込めます", 24, fy + footH / 2 + 26);
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
   if (!blob) return void toast("画像を作れませんでした");
   const png = embedInPng(new Uint8Array(await blob.arrayBuffer()), packed);

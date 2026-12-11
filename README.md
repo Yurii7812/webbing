@@ -9,11 +9,17 @@
   - ボードが大きすぎるとQRは入らない（画像内のデータだけ）。メッセージアプリが画像を再圧縮すると埋め込みデータは消えるが、QRは残る。
 - 操作: 空きをダブルクリックでノート追加 / ノート選択→右の＋からドラッグで線・新ノート / Tabで子ノート / Delete / Ctrl+Z。
 
+## 入れる（貼り付け1行。git と Node.js が必要）
+
+| OS | 貼り付けるもの |
+| --- | --- |
+| Linux・Mac（ターミナル） | `curl -fsSL https://raw.githubusercontent.com/Yurii7812/webbing/main/install/bootstrap.sh \| sh` |
+| Windows（PowerShell） | `irm https://raw.githubusercontent.com/Yurii7812/webbing/main/install/bootstrap.ps1 \| iex` |
+
+入れたあとは `webbing` で起動（メニューにも出る）。最新にするには同じ1行をもう一度、または `webbing --update`。
+
 ## 起動・ビルド
-コマンド1行で起動（Node.js が入っていれば。初回は Electron を取得するので少し時間がかかる）:
-```
-npx github:Yurii7812/webbing
-```
+お試しで1回だけ起動するなら: `npx github:Yurii7812/webbing`
 
 手元に取ってくる場合:
 ```

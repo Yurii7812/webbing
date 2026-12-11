@@ -5,21 +5,74 @@
   "description": "webbing: 網目状に考えをつなぐボード。画像(QR)・リンク・ファイルで共有できる",
   "main": "main.js",
   "private": true,
-  "author": { "name": "Yurii7812", "email": "Yurii7812@users.noreply.github.com" },
+  "author": {
+    "name": "Yurii7812",
+    "email": "Yurii7812@users.noreply.github.com"
+  },
   "homepage": "https://github.com/Yurii7812/webbing",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --publish never"
   },
-  "devDependencies": { "electron": "^41.0.0", "electron-builder": "^26.0.0" },
+  "devDependencies": {
+    "electron-builder": "^26.0.0"
+  },
   "build": {
     "appId": "io.github.yurii7812.webbing",
     "productName": "webbing",
-    "directories": { "output": "release" },
-    "files": ["main.js", "index.html", "style.css", "codec.js", "app.js", "icon.svg", "manifest.webmanifest", "lib/**/*", "assets/**/*", "package.json"],
-    "linux": { "target": ["AppImage", "deb"], "category": "Office", "icon": "assets/icon.png" },
-    "win": { "target": ["nsis"], "icon": "assets/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false },
-    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.productivity", "icon": "assets/icon.png", "identity": null }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "style.css",
+      "codec.js",
+      "app.js",
+      "icon.svg",
+      "manifest.webmanifest",
+      "lib/**/*",
+      "assets/**/*",
+      "package.json",
+      "bin/**/*"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "assets/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "assets/icon.png",
+      "identity": null
+    }
+  },
+  "bin": {
+    "webbing": "bin/webbing.js"
+  },
+  "dependencies": {
+    "electron": "^41.0.0"
   }
 }

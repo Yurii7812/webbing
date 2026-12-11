@@ -10,6 +10,12 @@
 - 操作: 空きをダブルクリックでノート追加 / ノート選択→右の＋からドラッグで線・新ノート / Tabで子ノート / Delete / Ctrl+Z。
 
 ## 起動・ビルド
+コマンド1行で起動（Node.js が入っていれば。初回は Electron を取得するので少し時間がかかる）:
+```
+npx github:Yurii7812/webbing
+```
+
+手元に取ってくる場合:
 ```
 npm install
 npm start        # 起動

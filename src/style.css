@@ -17,3 +17,7 @@ button.ghost{background:#fff;color:#222}button.danger{background:#fff;color:#b00
 #view input,#view textarea{font:inherit;padding:8px;border:1px solid #ddd;border-radius:6px;width:100%}
 #view textarea{min-height:90px;resize:vertical}
 #drop{position:fixed;inset:0;background:rgba(255,255,255,.9);border:4px dashed #222;display:flex;align-items:center;justify-content:center;font-size:22px;z-index:9}
+#sharebox{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center}
+#sharebox[hidden]{display:none}
+#sharebox .in{background:#fff;padding:20px;border-radius:8px;width:min(520px,90vw)}
+#sharebox input{width:100%;box-sizing:border-box;padding:6px;margin:4px 0}

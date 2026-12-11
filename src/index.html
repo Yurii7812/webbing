@@ -4,7 +4,7 @@
 <title>webbing</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><h1>webbing</h1><span id="count"></span><span class="sp"></span>
-  <button id="add">写真を追加</button><button id="folder" class="ghost">フォルダ</button></header>
+  <button id="add">写真を追加</button><button id="share" class="ghost">共有</button><button id="folder" class="ghost">フォルダ</button></header>
 <main id="grid"></main>
 <p id="empty" hidden>ボードの写真を、ここにドラッグ、または Ctrl+V で貼り付け、または「写真を追加」。</p>
 <div id="view" hidden>
@@ -12,6 +12,7 @@
   <img id="big" alt="">
   <input id="title" placeholder="題（なくてもよい）"><textarea id="note" placeholder="メモ（なくてもよい）"></textarea>
 </div>
+<div id="sharebox" hidden><div class="in"><b>URL で共有（閲覧のみ）</b><p>URL を知っている人だけが見られます。同じ Wi-Fi の外からも開けます。</p><input id="shareurl" readonly><p id="sharemsg"></p><button id="sharecopy">コピー</button><button id="sharestop" class="danger">共有をやめる</button><button id="shareclose" class="ghost">閉じる</button></div></div>
 <div id="drop" hidden>ここに置くと保存します</div>
 <script src="renderer.js"></script>
 </body></html>

@@ -166,7 +166,7 @@ const LABEL_SIZES: [string, number][] = [["小", 12], ["ふつう(文章と同�
 const SPOT_W = 110;
 export const PRESET_COLORS = 8;
 /** webbing(グループ・ノート・タロットなどの PKM を使わない形)。true にすると、メニューとキーからそれらを外す */
-export const lite = { on: false, /** 文字の色・線の色は変えられない(背景色は選べる。webbing) */ fixedColors: false };
+export const lite = { on: false, /** 文字の色は変えられない(背景色と線の色は選べる。webbing) */ fixedColors: false };
 /** 束ねたときに題にする文字の背景の色(0 = 切る)。アプリの設定から入れる(2026-11-26 修正13。初期値は赤 = 1) */
 export const groupPrefs = { titleFill: 1 };
 
@@ -4085,17 +4085,16 @@ export class Canvas {
         { icon: "trash", label: T.edgeDelete, title: T.linkRemove + " (Delete)", danger: true, action: () => this.removeEdges(keys) },
       ],
     });
-    if (!lite.fixedColors)
-      items.push({
-        label: T.color,
-        swatches: Array.from({ length: PRESET_COLORS + 1 }, (_, c) => ({ color: c, title: c ? `${T.color} ${c}` : T.colorDefault, active: c === color, action: () => set({ color: c }) })),
-      });
+    items.push({
+      label: T.color,
+      swatches: Array.from({ length: PRESET_COLORS + 1 }, (_, c) => ({ color: c, title: c ? `${T.color} ${c}` : T.colorDefault, active: c === color, action: () => set({ color: c }) })),
+    });
     items.push({ label: T.linkKind, heading: true });
     for (const k of NEW_LINK_KINDS) items.push({ label: T.kinds[k], preview: kindPreview(k), checked: kind === k, action: () => set({ kind: k }) });
     // 古い種類(太線・対立)の線は、そのまま見せる(選び直すと新しい種類になる)
     if (kind && !NEW_LINK_KINDS.includes(kind)) items.push({ label: T.kinds[kind] + T.oldKind, preview: kindPreview(kind), checked: true, disabled: true });
     // 線の設定(種類ごとのいつもの色を、1 つずつ決める画面。2026-11-24 利用者)
-    if (this.host.openLineSettings && !lite.fixedColors) items.push({ separator: true, label: "" }, { label: T.lineSettings, action: () => this.host.openLineSettings!() });
+    if (this.host.openLineSettings) items.push({ separator: true, label: "" }, { label: T.lineSettings, action: () => this.host.openLineSettings!() });
     showMenu(x, y, items);
   }
 

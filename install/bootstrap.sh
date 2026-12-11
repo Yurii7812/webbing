@@ -14,7 +14,7 @@ else
   mkdir -p "$(dirname "$DIR")"
   git clone --depth 1 https://github.com/Yurii7812/webbing.git "$DIR"
 fi
-(cd "$DIR" && npm install --no-audit --no-fund)
+(cd "$DIR" && npm install --no-audit --no-fund && node build.mjs)
 mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/webbing" <<LAUNCH
 #!/bin/sh

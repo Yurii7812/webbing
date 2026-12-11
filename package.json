@@ -1,8 +1,8 @@
 {
   "name": "webbing",
   "productName": "webbing",
-  "version": "0.1.0",
-  "description": "webbing: 網目状に考えをつなぐボード。画像(QR)・リンク・ファイルで共有できる",
+  "version": "0.2.0",
+  "description": "webbing: ブレストから、PKMとグループを外して、ボード一覧と画像(QR)共有を付けたもの",
   "main": "main.js",
   "private": true,
   "author": {
@@ -11,11 +11,32 @@
   },
   "homepage": "https://github.com/Yurii7812/webbing",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --publish never"
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "tsc --noEmit",
+    "dist": "node build.mjs && electron-builder --publish never"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.3",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.2",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-markdown": "^1.14.0",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.43.0",
+    "yaml": "^2.9.1",
+    "qrcode-generator": "^2.0.4",
+    "jsqr": "^1.4.0"
   },
   "devDependencies": {
-    "electron-builder": "^26.0.0"
+    "@types/node": "^26.6.6",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
   },
   "build": {
     "appId": "io.github.yurii7812.webbing",
@@ -25,16 +46,10 @@
     },
     "files": [
       "main.js",
-      "index.html",
-      "style.css",
-      "codec.js",
-      "app.js",
-      "icon.svg",
-      "manifest.webmanifest",
-      "lib/**/*",
+      "dist/**/*",
       "assets/**/*",
       "package.json",
-      "bin/**/*"
+      "!dist/**/*.map"
     ],
     "linux": {
       "target": [
@@ -68,11 +83,5 @@
       "icon": "assets/icon.png",
       "identity": null
     }
-  },
-  "bin": {
-    "webbing": "bin/webbing.js"
-  },
-  "dependencies": {
-    "electron": "^41.0.0"
   }
 }

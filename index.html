@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>webbing</title>
+<meta name="theme-color" content="#f6f3ea">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage" tabindex="0" aria-label="ボード">
+  <div id="world">
+    <svg id="lines" width="1" height="1" style="overflow:visible"></svg>
+    <div id="nodes"></div>
+  </div>
+</div>
+
+<header id="top">
+  <button id="bList" title="ボード一覧">☰ 一覧</button>
+  <input id="title" type="text" value="" placeholder="ボード名" aria-label="ボード名" maxlength="60">
+  <span id="hint">空いている所をダブルタップでノートを足す</span>
+</header>
+
+<nav id="bar" aria-label="操作">
+  <button id="bAdd" title="ノートを足す">＋ ノート</button>
+  <button id="bColor" title="選んだノートの色を変える">色</button>
+  <button id="bDel" title="選んだものを消す (Delete)">消す</button>
+  <button id="bUndo" title="元に戻す (Ctrl+Z)">↶</button>
+  <button id="bRedo" title="やり直す (Ctrl+Shift+Z)">↷</button>
+  <button id="bFit" title="全体を見る">全体</button>
+  <button id="bSave" aria-haspopup="true">保存 ▾</button>
+  <button id="bOpen" aria-haspopup="true">開く ▾</button>
+</nav>
+
+<section id="list" hidden aria-label="ボード一覧">
+  <div class="lhead"><h1>webbing</h1><div class="lact"><button id="lNew" class="primary">＋ 新しいボード</button><button id="lOpen">取り込む ▾</button></div></div>
+  <div id="cards"></div>
+  <p class="lfoot">ボードはこの端末のブラウザに溜まっていきます。残したいものは「保存」で画像やファイルにしておくと安心です。</p>
+</section>
+
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <p id="dlgText"></p>
+    <textarea id="dlgInput" rows="4" spellcheck="false"></textarea>
+    <div class="row"><button value="cancel">やめる</button><button value="ok" class="primary">OK</button></div>
+  </form>
+</dialog>
+
+<dialog id="cam">
+  <video id="camVideo" playsinline muted></video>
+  <p id="camText">QRコードを枠に入れてください</p>
+  <div class="row"><button id="camClose">閉じる</button></div>
+</dialog>
+
+<input id="file" type="file" accept="image/png,.png,application/json,.json,.webbing" hidden>
+
+<script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
+<script src="codec.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

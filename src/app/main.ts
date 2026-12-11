@@ -333,7 +333,7 @@ async function copyLink(): Promise<void> {
   const url = shareUrl(await pack(toCompact(v, curTitle)));
   try {
     await navigator.clipboard.writeText(url);
-    toast("リンクをコピーしました。開くと、相手の一覧にこのボードが入ります");
+    toast("共有URLをコピーしました。送った相手がブラウザで開くと、このボードが入ります(Wi-Fi の外でも可)", 4200);
   } catch {
     await askText("このリンクをコピーしてください", url);
   }
@@ -344,7 +344,7 @@ saveBtn.addEventListener("click", () => {
   const rect = (id: string) => cv!.rectOf(id);
   showMenu(r.left, r.bottom + 4, [
     { label: "画像で保存(PNG・QRつき)", desc: "画像の中にボードが入ります。読み取ると取り込めます", action: () => void savePng() },
-    { label: "リンクをコピー", desc: "開くと、相手の一覧に追加されます", action: () => void copyLink() },
+    { label: "URL で共有(リンクをコピー)", desc: "Wi-Fi の外でも開けます。開くと相手の一覧に追加されます", action: () => void copyLink() },
     { label: "ファイルで保存(.webbing)", desc: "データだけのファイル", action: async () => download(fileName() + ".webbing", await pack(toCompact(v, curTitle)), "text/plain") },
     { label: ".canvas で書き出す", desc: "Obsidian などで開けます", action: () => download(fileName() + ".canvas", toJsonCanvas(v, ROOT_ID, rect), "application/json") },
     { label: "箇条書き(.md)で書き出す", action: () => download(fileName() + ".md", toOutlineText(v, ROOT_ID, rect), "text/markdown") },

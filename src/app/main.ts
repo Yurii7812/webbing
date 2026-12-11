@@ -9,6 +9,9 @@ import { h, showMenu, toast, askText, type MenuItem } from "../renderer/ui";
 import { languageOfBrowser, setLanguage, T } from "../renderer/strings";
 import { buildSvg } from "../renderer/exporter";
 import { fillVault, isCompact, toCompact, type Compact } from "./compact";
+import { askMe, loadMe, runGuest, showPeople } from "./collab";
+import { SharedClient } from "../renderer/shared";
+import { boardOf } from "../core/session";
 import { embedInPng, isPng, makeQr, pack, packedFromText, qrFits, readFromPng, readQr, shareUrl, unpack, type BoardData } from "./codec";
 
 // アプリの窓口(window.buresuto)の代わり: 外のリンクだけ開き、ほかは「使えない」
@@ -68,7 +71,8 @@ const undoBtn = h("button", { class: "tbtn", text: "↶", title: "元に戻す (
 const redoBtn = h("button", { class: "tbtn", text: "↷", title: "やり直す (Ctrl+Y)" });
 const penBtn = h("button", { class: "tbtn draw", text: T.pen, "aria-pressed": "false" });
 const fitBtn = h("button", { class: "tbtn draw", text: "全体" });
-const shareBtn = h("button", { class: "tbtn draw", text: "共有", title: "URL をコピー(Wi-Fi の外でも開けます)" });
+const shareBtn = h("button", { class: "tbtn draw", text: "共有", title: "URL を送って、いっしょに書く(Wi-Fi の外でも使えます)" });
+const peopleEl = h("span", { class: "shared-people" });
 const saveBtn = h("button", { class: "tbtn draw", text: "保存 ▾" });
 const openBtn = h("button", { class: "tbtn draw", text: "開く ▾" });
 const themeBtn = h("button", { class: "tbtn i-theme", title: "明るさを切り替える" });
@@ -78,7 +82,7 @@ const top = h(
   { class: "topbar" },
   h("div", { class: "tb-left" }, listBtn, undoBtn, redoBtn),
   h("div", { class: "tb-center" }, titleBtn),
-  h("div", { class: "tb-right" }, penBtn, fitBtn, shareBtn, saveBtn, openBtn, themeBtn),
+  h("div", { class: "tb-right" }, peopleEl, penBtn, fitBtn, shareBtn, saveBtn, openBtn, themeBtn),
 );
 const wrap = h("div", { class: "pane web-pane" });
 const boardsEl = h("div", { id: "boards", hidden: true });
@@ -151,6 +155,7 @@ function setTitle(t: string): void {
 }
 
 function mount(files: FileEntry[], view: View | undefined, id: string, title: string): void {
+  if (hosting) void stopShare(true);
   // 何も書かずに離れた空のボードは、一覧に残さない
   if (cv && !v.itemsOf(ROOT_ID).length && !v.strokesOf(ROOT_ID).length && !curTitle && curId !== id) {
     metas = metas.filter((x) => x.id !== curId);
@@ -220,6 +225,7 @@ function removeBoard(id: string): void {
   localStorage.removeItem(BOARD + id);
   saveIndex();
   if (id === curId) {
+    if (hosting) void stopShare(true);
     cv?.dispose();
     cv = null;
     curId = "";
@@ -339,7 +345,71 @@ async function copyLink(): Promise<void> {
     await askText("このリンクをコピーしてください", url);
   }
 }
-shareBtn.addEventListener("click", () => void copyLink());
+// ---------- 共有(いっしょに書く)----------
+interface ShareInfo { invite: string | null; lanInvite: string | null; local: string; code: string; tunnelError?: string }
+const shareApi = (window as unknown as { webbingShare?: { start(s: unknown): Promise<ShareInfo>; stop(): Promise<void> } }).webbingShare;
+let hosting: { client: SharedClient; info: ShareInfo } | null = null;
+function setSharing(on: boolean): void {
+  shareBtn.textContent = on ? "共有中" : "共有";
+  shareBtn.classList.toggle("on", on);
+}
+async function stopShare(silent = false): Promise<void> {
+  const h0 = hosting;
+  if (!h0) return;
+  hosting = null;
+  h0.client.close();
+  peopleEl.replaceChildren();
+  cv?.setPresence([]);
+  setSharing(false);
+  await shareApi?.stop();
+  if (!silent) toast("共有を終えました(ボードは手元に残っています)");
+}
+function showInvite(): void {
+  if (!hosting) return;
+  const { info } = hosting;
+  const url = info.invite ?? info.lanInvite ?? "";
+  const input = h("input", { class: "ask-input", value: url, readonly: true }) as HTMLInputElement;
+  const copy = h("button", { class: "btn primary", text: "コピー" });
+  const end = h("button", { class: "btn", text: "共有を終える" });
+  const close = h("button", { class: "btn", text: "閉じる" });
+  const note = info.invite
+    ? "このURLを送ると、相手はブラウザで開くだけで、いっしょに書けます(Wi-Fi の外でも可)。このアプリを開いている間だけ使えます。"
+    : `インターネット側のURLを作れませんでした(${info.tunnelError ?? "不明"})。同じ Wi-Fi の中だけで使えます。`;
+  const box = h("div", { class: "modal" }, h("div", { class: "modal-title", text: "いっしょに書く" }), h("p", { class: "muted small", text: note }), input, h("div", { class: "row-end" }, end, close, copy));
+  const back = h("div", { class: "backdrop" }, box);
+  copy.addEventListener("click", async () => {
+    input.select();
+    try { await navigator.clipboard.writeText(url); toast("URLをコピーしました"); } catch { /* 選択したので手でコピーできる */ }
+  });
+  close.addEventListener("click", () => back.remove());
+  end.addEventListener("click", () => (back.remove(), void stopShare()));
+  document.body.append(back);
+  input.select();
+}
+async function startShare(): Promise<void> {
+  if (!cv) return;
+  if (!shareApi) return void copyLink(); // ブラウザ版は、データ入りのリンクを送る形
+  if (hosting) return showInvite();
+  const me = loadMe() ?? (await askMe("共有をはじめる", "はじめる"));
+  cv.commitDraft("esc");
+  toast("共有の準備中…(初回は少し時間がかかります)", 9000);
+  try {
+    const state = boardOf(v);
+    state.title = curTitle;
+    const info = await shareApi.start(state);
+    const client = new SharedClient(info.local, info.code, me, true, "app", v);
+    await client.connect();
+    hosting = { client, info };
+    client.onEnd = () => void stopShare(true).then(() => toast("共有が切れました"));
+    showPeople(client, me, cv, peopleEl);
+    setSharing(true);
+    showInvite();
+  } catch (e) {
+    await shareApi.stop();
+    toast("共有をはじめられませんでした: " + ((e as Error).message || e), 5000);
+  }
+}
+shareBtn.addEventListener("click", () => void startShare());
 saveBtn.addEventListener("click", () => {
   if (!cv) return;
   const r = saveBtn.getBoundingClientRect();
@@ -502,6 +572,8 @@ addEventListener("keydown", (e) => {
 // ---------- 起動 ----------
 async function main(): Promise<void> {
   setLanguage(languageOfBrowser());
+  const room = location.hash.match(/^#([a-z]+-[a-z]+-\d{4})$/);
+  if (room && /^https?:/.test(location.protocol)) return runGuest(room[1]);
   const code = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
   const cur = localStorage.getItem(CUR);
   if (cur && metas.some((m) => m.id === cur)) openBoard(cur);

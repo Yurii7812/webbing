@@ -6,7 +6,7 @@ import { Canvas } from "../renderer/canvas";
 import { SharedClient, type Me } from "../renderer/shared";
 import { h, showMenu, toast } from "../renderer/ui";
 import { T } from "../renderer/strings";
-import { kindColor, manualButton, touchButtons } from "./touchui";
+import { kindColor, lineSettings, manualButton, touchButtons } from "./touchui";
 
 const COLORS = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a594", "#0090ff", "#6e56cf", "#d6409f"];
 const ME = "webbing.me";
@@ -120,6 +120,7 @@ export async function runGuest(code: string): Promise<void> {
       onViewChange: () => {},
       onSelectionChange: () => {},
       kindColor,
+      openLineSettings: () => lineSettings(() => cv?.requestRender()),
       // ほかの人が書いたものは動かせるが、消せない(自分で書いたものだけ消せる)
       canDelete: (id) => authorOf(v.get(id)) === me.pid,
       canEditText: (id) => {

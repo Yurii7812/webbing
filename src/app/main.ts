@@ -9,7 +9,7 @@ import { h, showMenu, toast, askText, type MenuItem } from "../renderer/ui";
 import { languageOfBrowser, setLanguage, T } from "../renderer/strings";
 import { buildSvg } from "../renderer/exporter";
 import { fillVault, isCompact, toCompact, type Compact } from "./compact";
-import { kindColor, manualButton, touchButtons } from "./touchui";
+import { kindColor, lineSettings, manualButton, touchButtons } from "./touchui";
 import { authorOf } from "../core/session";
 import { askMe, loadMe, runGuest, showPeople } from "./collab";
 import { SharedClient } from "../renderer/shared";
@@ -188,6 +188,7 @@ function mount(files: FileEntry[], view: View | undefined, id: string, title: st
       onViewChange: () => saveSoon(),
       onSelectionChange: () => {},
       kindColor,
+      openLineSettings: () => lineSettings(() => cv?.requestRender()),
       // 共有中は、ほかの人が書いたものは消せない(自分の・共有の前からあるものは消せる)
       canDelete: (id) => {
         if (!hosting) return true;

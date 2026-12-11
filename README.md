@@ -18,8 +18,6 @@
 入れたあとは `webbing` で起動（メニューにも出る）。最新にするには同じ1行をもう一度、または `webbing --update`。
 
 ## 起動・ビルド
-お試しで1回だけ起動するなら: `npx github:Yurii7812/webbing`
-
 手元に取ってくる場合:
 ```
 npm install

@@ -68,6 +68,7 @@ const undoBtn = h("button", { class: "tbtn", text: "↶", title: "元に戻す (
 const redoBtn = h("button", { class: "tbtn", text: "↷", title: "やり直す (Ctrl+Y)" });
 const penBtn = h("button", { class: "tbtn draw", text: T.pen, "aria-pressed": "false" });
 const fitBtn = h("button", { class: "tbtn draw", text: "全体" });
+const shareBtn = h("button", { class: "tbtn draw", text: "共有", title: "URL をコピー(Wi-Fi の外でも開けます)" });
 const saveBtn = h("button", { class: "tbtn draw", text: "保存 ▾" });
 const openBtn = h("button", { class: "tbtn draw", text: "開く ▾" });
 const themeBtn = h("button", { class: "tbtn i-theme", title: "明るさを切り替える" });
@@ -77,7 +78,7 @@ const top = h(
   { class: "topbar" },
   h("div", { class: "tb-left" }, listBtn, undoBtn, redoBtn),
   h("div", { class: "tb-center" }, titleBtn),
-  h("div", { class: "tb-right" }, penBtn, fitBtn, saveBtn, openBtn, themeBtn),
+  h("div", { class: "tb-right" }, penBtn, fitBtn, shareBtn, saveBtn, openBtn, themeBtn),
 );
 const wrap = h("div", { class: "pane web-pane" });
 const boardsEl = h("div", { id: "boards", hidden: true });
@@ -338,6 +339,7 @@ async function copyLink(): Promise<void> {
     await askText("このリンクをコピーしてください", url);
   }
 }
+shareBtn.addEventListener("click", () => void copyLink());
 saveBtn.addEventListener("click", () => {
   if (!cv) return;
   const r = saveBtn.getBoundingClientRect();

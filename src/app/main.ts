@@ -9,6 +9,8 @@ import { h, showMenu, toast, askText, type MenuItem } from "../renderer/ui";
 import { languageOfBrowser, setLanguage, T } from "../renderer/strings";
 import { buildSvg } from "../renderer/exporter";
 import { fillVault, isCompact, toCompact, type Compact } from "./compact";
+import { kindColor, manualButton, touchButtons } from "./touchui";
+import { authorOf } from "../core/session";
 import { askMe, loadMe, runGuest, showPeople } from "./collab";
 import { SharedClient } from "../renderer/shared";
 import { boardOf } from "../core/session";
@@ -82,7 +84,7 @@ const top = h(
   { class: "topbar" },
   h("div", { class: "tb-left" }, listBtn, undoBtn, redoBtn),
   h("div", { class: "tb-center" }, titleBtn),
-  h("div", { class: "tb-right" }, peopleEl, penBtn, fitBtn, shareBtn, saveBtn, openBtn, themeBtn),
+  h("div", { class: "tb-right" }, peopleEl, ...touchButtons(() => cv), penBtn, fitBtn, shareBtn, saveBtn, openBtn, manualButton(), themeBtn),
 );
 const wrap = h("div", { class: "pane web-pane" });
 const boardsEl = h("div", { id: "boards", hidden: true });
@@ -185,6 +187,13 @@ function mount(files: FileEntry[], view: View | undefined, id: string, title: st
       cardHover: () => {},
       onViewChange: () => saveSoon(),
       onSelectionChange: () => {},
+      kindColor,
+      // 共有中は、ほかの人が書いたものは消せない(自分の・共有の前からあるものは消せる)
+      canDelete: (id) => {
+        if (!hosting) return true;
+        const by = authorOf(v.get(id));
+        return !by || by === hosting.client.me.pid;
+      },
     },
     wrap,
   );

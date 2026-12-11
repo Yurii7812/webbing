@@ -33,6 +33,12 @@
       .web-color.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
       .tbtn.on { background: var(--accent-soft); border-color: var(--accent); }
       .tb-right .shared-people { margin-right: 6px; }
+      .touch-only { display: none; }
+      @media (pointer: coarse) { .touch-only { display: inline-flex; } .tbtn.draw { min-height: 38px; } }
+      .tbtn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+      .manual { white-space: pre-wrap; font: inherit; font-size: 13px; line-height: 1.7; max-height: 60vh; overflow: auto; margin: 6px 0 12px; }
+      .topbar { overflow-x: auto; }
+      .tb-right { flex-wrap: nowrap; }
     </style>
   </head>
   <body>

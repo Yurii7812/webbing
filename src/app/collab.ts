@@ -6,6 +6,7 @@ import { Canvas } from "../renderer/canvas";
 import { SharedClient, type Me } from "../renderer/shared";
 import { h, showMenu, toast } from "../renderer/ui";
 import { T } from "../renderer/strings";
+import { kindColor, manualButton, touchButtons } from "./touchui";
 
 const COLORS = ["#e5484d", "#f76b15", "#ffb224", "#30a46c", "#12a594", "#0090ff", "#6e56cf", "#d6409f"];
 const ME = "webbing.me";
@@ -105,7 +106,7 @@ export async function runGuest(code: string): Promise<void> {
   const pen = h("button", { class: "tbtn draw", text: T.pen, "aria-pressed": "false" });
   const fit = h("button", { class: "tbtn draw", text: "全体" });
   const take = h("button", { class: "tbtn draw", text: "持ち帰る ▾" });
-  const top = h("div", { class: "topbar" }, h("div", { class: "tb-left" }, people), h("div", { class: "tb-center" }, title), h("div", { class: "tb-right" }, pen, fit, take));
+  const top = h("div", { class: "topbar" }, h("div", { class: "tb-left" }, people), h("div", { class: "tb-center" }, title), h("div", { class: "tb-right" }, ...touchButtons(() => cv), pen, fit, take, manualButton()));
   const wrap = h("div", { class: "pane web-pane" });
   document.body.append(top, wrap);
   const cv: Canvas = new Canvas(
@@ -118,6 +119,9 @@ export async function runGuest(code: string): Promise<void> {
       cardHover: () => {},
       onViewChange: () => {},
       onSelectionChange: () => {},
+      kindColor,
+      // ほかの人が書いたものは動かせるが、消せない(自分で書いたものだけ消せる)
+      canDelete: (id) => authorOf(v.get(id)) === me.pid,
       canEditText: (id) => {
         const by = authorOf(v.get(id));
         return !by || by === me.pid;

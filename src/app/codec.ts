@@ -24,12 +24,13 @@ export interface BoardData {
   files: FileEntry[];
 }
 /** 'z' + deflate(JSON) の base64url。圧縮が使えない環境では 'j' + 平文 */
-export async function pack(b: BoardData): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify({ v: 2, t: b.title, f: b.files.map((f) => [f.name, f.content]) }));
+export async function pack(o: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(o));
   if (typeof CompressionStream !== "undefined") return "z" + b64u(await run(bytes, new CompressionStream("deflate-raw")));
   return "j" + b64u(bytes);
 }
-export async function unpack(str: string): Promise<BoardData> {
+/** 詰めた文字列から、元の JSON を取り出す(中身の確認は呼ぶ側) */
+export async function unpack(str: string): Promise<unknown> {
   str = str.trim();
   const raw = unb64u(str.slice(1));
   let bytes = raw;
@@ -37,13 +38,14 @@ export async function unpack(str: string): Promise<BoardData> {
     if (typeof DecompressionStream === "undefined") throw new Error("このブラウザでは開けません(新しいブラウザで開いてください)");
     bytes = await run(raw, new DecompressionStream("deflate-raw"));
   } else if (str[0] !== "j") throw new Error("webbing のデータではありません");
-  const o = JSON.parse(new TextDecoder().decode(bytes));
-  if (!o || o.v !== 2 || !Array.isArray(o.f)) throw new Error("webbing のデータではありません");
-  return { title: String(o.t ?? ""), files: o.f.map((a: [string, string]) => ({ name: String(a[0]), content: String(a[1]) })) };
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
+/** 共有リンクの土台。ファイルで開いているとき(アプリ)は、公開ページのURLにする */
+export const SHARE_BASE = "https://yurii7812.github.io/webbing/";
 export function shareUrl(packed: string): string {
-  return location.href.split("#")[0] + "#d=" + packed;
+  const base = /^https?:/.test(location.protocol) ? location.href.split("#")[0] : SHARE_BASE;
+  return base + "#d=" + packed;
 }
 /** リンクや貼り付けた文字から、詰めたデータを取り出す */
 export function packedFromText(text: string | null | undefined): string | null {

@@ -8,6 +8,7 @@ lite.on = true; // グループ・ノート・タロットなどの PKM は使�
 import { h, showMenu, toast, askText, type MenuItem } from "../renderer/ui";
 import { languageOfBrowser, setLanguage, T } from "../renderer/strings";
 import { buildSvg } from "../renderer/exporter";
+import { fillVault, isCompact, toCompact, type Compact } from "./compact";
 import { embedInPng, isPng, makeQr, pack, packedFromText, qrFits, readFromPng, readQr, shareUrl, unpack, type BoardData } from "./codec";
 
 // アプリの窓口(window.buresuto)の代わり: 外のリンクだけ開き、ほかは「使えない」
@@ -298,17 +299,17 @@ async function savePng(): Promise<void> {
   if (!cv) return;
   cv.commitDraft("esc");
   if (!v.itemsOf(ROOT_ID).length) return void toast("ボードが空です");
-  const packed = await pack({ title: curTitle, files: filesOf(v) });
+  const packed = await pack(toCompact(v, curTitle));
   const url = shareUrl(packed);
   const qr = qrFits(url) ? makeQr(url) : null;
   const board = await boardImage(2);
-  // 下に QR と説明を足した 1 枚にする
+  // 下に細い帯をつけて、右にQR(小さめ)・左に説明を置く
   const cnt = qr ? qr.getModuleCount() : 0;
-  const quiet = 4;
-  const cell = qr ? Math.max(4, Math.min(8, Math.floor(1100 / (cnt + quiet * 2)))) : 0;
+  const quiet = 3;
+  const cell = qr ? Math.max(3, Math.min(5, Math.floor(300 / (cnt + quiet * 2)))) : 0;
   const qs = qr ? (cnt + quiet * 2) * cell : 0;
-  const W = Math.max(board.width, 900);
-  const footH = (qr ? qs : 0) + 110;
+  const W = Math.max(board.width, qs + 520);
+  const footH = Math.max(qs + 28, 110);
   const c = document.createElement("canvas");
   c.width = W;
   c.height = board.height + footH;
@@ -320,16 +321,18 @@ async function savePng(): Promise<void> {
   ctx.fillStyle = "#f4f4f2";
   ctx.fillRect(0, fy, W, footH);
   if (qr) {
-    const qx = Math.round((W - qs) / 2), qy = fy + 24;
+    const qx = W - qs - 14, qy = fy + Math.round((footH - qs) / 2);
     ctx.fillStyle = "#fff";
     ctx.fillRect(qx, qy, qs, qs);
     ctx.fillStyle = "#000";
     for (let r = 0; r < cnt; r++) for (let q = 0; q < cnt; q++) if (qr.isDark(r, q)) ctx.fillRect(qx + (q + quiet) * cell, qy + (r + quiet) * cell, cell, cell);
   }
   ctx.fillStyle = "#6d6d68";
-  ctx.font = "28px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(qr ? "webbing — このQRを読み取ると、このボードが開きます" : "webbing — この画像を webbing で開くと、ボードを取り込めます", W / 2, c.height - 44);
+  ctx.font = "26px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("webbing", 24, fy + footH / 2 - 8);
+  ctx.font = "20px sans-serif";
+  ctx.fillText(qr ? "右のQRを読み取ると、このボードが開きます" : "この画像を webbing で開くと、ボードを取り込めます", 24, fy + footH / 2 + 26);
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
   if (!blob) return void toast("画像を作れませんでした");
   const png = embedInPng(new Uint8Array(await blob.arrayBuffer()), packed);
@@ -338,7 +341,7 @@ async function savePng(): Promise<void> {
 }
 async function copyLink(): Promise<void> {
   if (!v.itemsOf(ROOT_ID).length) return void toast("ボードが空です");
-  const url = shareUrl(await pack({ title: curTitle, files: filesOf(v) }));
+  const url = shareUrl(await pack(toCompact(v, curTitle)));
   try {
     await navigator.clipboard.writeText(url);
     toast("リンクをコピーしました。開くと、相手の一覧にこのボードが入ります");
@@ -353,16 +356,24 @@ saveBtn.addEventListener("click", () => {
   showMenu(r.left, r.bottom + 4, [
     { label: "画像で保存(PNG・QRつき)", desc: "画像の中にボードが入ります。読み取ると取り込めます", action: () => void savePng() },
     { label: "リンクをコピー", desc: "開くと、相手の一覧に追加されます", action: () => void copyLink() },
-    { label: "ファイルで保存(.webbing)", desc: "データだけのファイル", action: async () => download(fileName() + ".webbing", await pack({ title: curTitle, files: filesOf(v) }), "text/plain") },
+    { label: "ファイルで保存(.webbing)", desc: "データだけのファイル", action: async () => download(fileName() + ".webbing", await pack(toCompact(v, curTitle)), "text/plain") },
     { label: ".canvas で書き出す", desc: "Obsidian などで開けます", action: () => download(fileName() + ".canvas", toJsonCanvas(v, ROOT_ID, rect), "application/json") },
     { label: "箇条書き(.md)で書き出す", action: () => download(fileName() + ".md", toOutlineText(v, ROOT_ID, rect), "text/markdown") },
   ]);
 });
 
 // ---------- 取り込み ----------
+function compactToBoard(c: Compact): BoardData {
+  const tmp = new Vault({ write: async () => {}, trash: async () => {} });
+  tmp.load([]);
+  fillVault(tmp, c);
+  return { title: c.t, files: filesOf(tmp) };
+}
 async function importPacked(packed: string): Promise<void> {
   try {
-    addBoard(await unpack(packed));
+    const o = await unpack(packed);
+    if (!isCompact(o)) throw new Error("webbing のデータではありません");
+    addBoard(compactToBoard(o));
   } catch (e) {
     toast((e as Error).message || "読み込めませんでした");
   }

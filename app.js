@@ -4,8 +4,10 @@
   const $ = id => document.getElementById(id);
   const stage = $('stage'), world = $('world'), nodesEl = $('nodes'), linesEl = $('lines');
   const NW = 220, PAD = 12, LH = 22, MINH = 48;
-  const COLORS = ['#fffdf6', '#ffe3dc', '#ffedcf', '#fff6bd', '#dff3d4', '#d3efec', '#d8e6fb', '#e8dcf7'];
-  const FONT = '16px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif';
+  const BASE = [null, '#c4443a', '#c9761b', '#9a8a00', '#2f8a3e', '#0f8a8a', '#2f6fdb', '#7a4fd0'];
+  const mix28 = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.28 + 255 * 0.72).toString(16).padStart(2, '0')).join('');
+  const COLORS = BASE.map(c => (c ? mix28(c) : '#ffffff')); // 画像・サムネイル用(ライトの見た目)
+  const FONT = '15px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif';
   const KEY = 'webbing.v2', OLD = 'webbing.v1';
   let boards = [], curId = null;
 
@@ -72,8 +74,8 @@
     b.nodes.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + NW); y1 = Math.max(y1, n.y + 60); });
     const p = 30, m = new Map(b.nodes.map(n => [n.id, n]));
     let g = '';
-    for (const [a, c] of b.links) { const A = m.get(a), C = m.get(c); if (A && C) g += `<line x1="${A.x + NW / 2}" y1="${A.y + 30}" x2="${C.x + NW / 2}" y2="${C.y + 30}" stroke="#8a867b" stroke-width="5"/>`; }
-    for (const n of b.nodes) g += `<rect x="${n.x}" y="${n.y}" width="${NW}" height="60" rx="14" fill="${COLORS[n.c] || COLORS[0]}" stroke="#8a867b" stroke-width="4"/>`;
+    for (const [a, c] of b.links) { const A = m.get(a), C = m.get(c); if (A && C) g += `<line x1="${A.x + NW / 2}" y1="${A.y + 30}" x2="${C.x + NW / 2}" y2="${C.y + 30}" stroke="#8f8f8a" stroke-width="5"/>`; }
+    for (const n of b.nodes) g += `<rect x="${n.x}" y="${n.y}" width="${NW}" height="60" rx="14" fill="${COLORS[n.c] || COLORS[0]}" stroke="#8f8f8a" stroke-width="4"/>`;
     return `<svg viewBox="${x0 - p} ${y0 - p} ${x1 - x0 + p * 2} ${y1 - y0 + p * 2}" preserveAspectRatio="xMidYMid meet">${g}</svg>`;
   }
   const fmtDate = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -107,8 +109,10 @@
 
   // ---------- view ----------
   function applyView() { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; persist(); }
-  const toWorld = (cx, cy) => ({ x: (cx - view.x) / view.k, y: (cy - view.y) / view.k });
+  const TOP = 42; // 上のバーの高さ(ボード領域は画面の TOP px 下から)
+  const toWorld = (cx, cy) => ({ x: (cx - view.x) / view.k, y: (cy - TOP - view.y) / view.k });
   function zoomAt(cx, cy, factor) {
+    cy -= TOP;
     const k = Math.min(2.5, Math.max(0.15, view.k * factor)), f = k / view.k;
     view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.k = k; applyView();
   }
@@ -117,9 +121,9 @@
     if (!board.nodes.length) { view = { x: innerWidth / 2, y: innerHeight / 2, k: 1 }; applyView(); return; }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     board.nodes.forEach(n => { const r = rectOf(n); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
-    const top = 64, bottom = 96, side = 24, w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
-    const k = Math.min(1.2, Math.max(0.15, Math.min((innerWidth - side * 2) / w, (innerHeight - top - bottom) / h)));
-    view.k = k; view.x = (innerWidth - w * k) / 2 - x0 * k; view.y = top + (innerHeight - top - bottom - h * k) / 2 - y0 * k; applyView();
+    const top = 24, bottom = 24, side = 24, w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0);
+    const k = Math.min(1.2, Math.max(0.15, Math.min((innerWidth - side * 2) / w, (innerHeight - TOP - top - bottom) / h)));
+    view.k = k; view.x = (innerWidth - w * k) / 2 - x0 * k; view.y = top + (innerHeight - TOP - top - bottom - h * k) / 2 - y0 * k; applyView();
   }
 
   // ---------- render ----------
@@ -131,7 +135,7 @@
   }
   function renderNode(n) {
     const e = els.get(n.id) || mkEl(n);
-    e.style.left = n.x + 'px'; e.style.top = n.y + 'px'; e.style.background = COLORS[n.c] || COLORS[0];
+    e.style.left = n.x + 'px'; e.style.top = n.y + 'px'; e.dataset.c = n.c || 0;
     e.classList.toggle('sel', sel.node === n.id);
     const t = e.firstChild; if (!(editing && editing.id === n.id)) t.textContent = n.text;
     e.classList.toggle('empty', !n.text);
@@ -334,11 +338,11 @@
   function startPinch() {
     drag = null; rubber = null; stage.classList.remove('panning');
     const [a, b] = [...ptrs.values()];
-    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, v: { ...view } };
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 - TOP, v: { ...view } };
   }
   function movePinch() {
     const [a, b] = [...ptrs.values()]; if (!b) return;
-    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2 - TOP;
     const k = Math.min(2.5, Math.max(0.15, pinch.v.k * d / pinch.d)), f = k / pinch.v.k;
     view.k = k; view.x = cx - (pinch.cx - pinch.v.x) * f; view.y = cy - (pinch.cy - pinch.v.y) * f; applyView();
   }
@@ -448,11 +452,11 @@
     const boardH = Math.ceil(y1 - y0) + margin + titleH, footH = qr ? qs + 74 : 64, H = boardH + footH;
     const c = document.createElement('canvas'); c.width = W * S; c.height = H * S;
     const ctx = c.getContext('2d'); ctx.scale(S, S);
-    ctx.fillStyle = '#f6f3ea'; ctx.fillRect(0, 0, W, H);
-    ctx.textBaseline = 'top'; ctx.fillStyle = '#222'; ctx.font = '700 22px ' + FONT.split('px ')[1];
+    ctx.fillStyle = '#f6f6f4'; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'top'; ctx.fillStyle = '#1f1f1f'; ctx.font = '700 22px ' + FONT.split('px ')[1];
     ctx.fillText(board.title || 'webbing', margin, 18);
     const ox = margin + (W - margin * 2 - (x1 - x0)) / 2 - x0, oy = titleH - y0;
-    ctx.strokeStyle = '#8a867b'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#8f8f8a'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
     for (const [a, b] of board.links) {
       const ra = rects.get(a), rb = rects.get(b); if (!ra || !rb) continue;
       const [p, q] = segment(ra, rb); ctx.beginPath(); ctx.moveTo(p[0] + ox, p[1] + oy); ctx.lineTo(q[0] + ox, q[1] + oy); ctx.stroke();
@@ -460,9 +464,9 @@
     ctx.font = FONT;
     for (const it of items) {
       const r = rects.get(it.n.id);
-      roundRect(ctx, r.x + ox, r.y + oy, r.w, r.h, 12); ctx.fillStyle = COLORS[it.n.c] || COLORS[0]; ctx.fill();
-      ctx.lineWidth = 1.5; ctx.strokeStyle = '#8a867b'; ctx.stroke();
-      ctx.fillStyle = '#222'; it.lines.forEach((ln, i) => ctx.fillText(ln, r.x + ox + PAD, r.y + oy + PAD + i * LH + 3));
+      roundRect(ctx, r.x + ox, r.y + oy, r.w, r.h, 8); ctx.fillStyle = COLORS[it.n.c] || COLORS[0]; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = '#e2e2de'; ctx.stroke();
+      ctx.fillStyle = '#1f1f1f'; it.lines.forEach((ln, i) => ctx.fillText(ln, r.x + ox + PAD, r.y + oy + PAD + i * LH + 3));
     }
     const fy = boardH;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, fy, W, footH);
@@ -532,7 +536,7 @@
     const p = WB.packedFromText(e.clipboardData?.getData('text')); if (p) importPacked(p);
   });
   function newBoard() {
-    createBoard(blank(), { x: innerWidth / 2, y: innerHeight / 2, k: 1 });
+    createBoard(blank(), { x: innerWidth / 2, y: (innerHeight - TOP) / 2, k: 1 });
     toast('新しいボードです。「☰ 一覧」でボードの一覧に戻れます');
   }
 
@@ -568,6 +572,11 @@
   function closeCamera() { camRun = false; camStream?.getTracks().forEach(t => t.stop()); camStream = null; const d = $('cam'); if (d.open) d.close(); }
   $('camClose').onclick = closeCamera; $('cam').addEventListener('close', closeCamera);
 
+  // ---------- theme ----------
+  function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('webbing.theme', t); } catch (e) { /* ignore */ } }
+  setTheme((() => { try { return localStorage.getItem('webbing.theme'); } catch (e) { return null; } })() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  $('bTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
   // ---------- start ----------
   async function start() {
     try {
@@ -584,10 +593,10 @@
       const a = { id: newId(), x: -110, y: -150, text: 'ダブルタップ（クリック）で\nノートを足せます', c: 3 };
       const b = { id: newId(), x: 190, y: -40, text: 'ノートを選ぶと右に ＋ が出ます。そこから別のノートへドラッグすると線が引けます', c: 6 };
       const c = { id: newId(), x: -110, y: 110, text: '「保存」→ 画像にすると、QRが入ります。スマホのカメラで読むだけで、アプリ無しで開けます', c: 4 };
-      boards.push({ id: 'b' + Date.now().toString(36), title: 'はじめてのボード', updated: Date.now(), board: { title: 'はじめてのボード', nodes: [a, b, c], links: [[a.id, b.id], [a.id, c.id]] }, view: { x: innerWidth / 2, y: innerHeight / 2 - 20, k: 1 } });
+      boards.push({ id: 'b' + Date.now().toString(36), title: 'はじめてのボード', updated: Date.now(), board: { title: 'はじめてのボード', nodes: [a, b, c], links: [[a.id, b.id], [a.id, c.id]] }, view: { x: innerWidth / 2, y: (innerHeight - TOP) / 2 - 20, k: 1 } });
     }
     if (!boards.some(b => b.id === curId)) curId = boards[0].id;
-    board = boards.find(b => b.id === curId).board; // 起動直後の保存で空ボードが上書きされないように
+    { const cur = boards.find(b => b.id === curId); board = cur.board; if (cur.view) view = cur.view; } // 起動直後の保存で上書きされないように
     openBoard(curId);
     const h = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
     if (h) { history.replaceState(null, '', location.pathname + location.search); await importPacked(h[1]); }

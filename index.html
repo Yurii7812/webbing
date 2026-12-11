@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>webbing</title>
-<meta name="theme-color" content="#f6f3ea">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -18,21 +18,20 @@
 </div>
 
 <header id="top">
-  <button id="bList" title="ボード一覧">☰ 一覧</button>
-  <input id="title" type="text" value="" placeholder="ボード名" aria-label="ボード名" maxlength="60">
-  <span id="hint">空いている所をダブルタップでノートを足す</span>
+  <div class="tl"><button id="bList" class="tbtn" title="ボード一覧">⌂ 一覧</button></div>
+  <div class="tc"><input id="title" type="text" value="" placeholder="ボード名" aria-label="ボード名" maxlength="60"></div>
+  <nav id="bar" class="tr" aria-label="操作">
+    <button id="bAdd" class="tbtn draw" title="ノートを足す (Tab=子ノート)">＋ ノート</button>
+    <button id="bColor" class="tbtn" title="選んだノートの色を変える">色</button>
+    <button id="bDel" class="tbtn" title="選んだものを消す (Delete)">消す</button>
+    <button id="bUndo" class="tbtn" title="元に戻す (Ctrl+Z)">↶</button>
+    <button id="bRedo" class="tbtn" title="やり直す (Ctrl+Shift+Z)">↷</button>
+    <button id="bFit" class="tbtn" title="全体を見る">全体</button>
+    <button id="bSave" class="tbtn draw" aria-haspopup="true">保存 ▾</button>
+    <button id="bOpen" class="tbtn draw" aria-haspopup="true">開く ▾</button>
+    <button id="bTheme" class="tbtn" title="明るさを切り替える">◐</button>
+  </nav>
 </header>
-
-<nav id="bar" aria-label="操作">
-  <button id="bAdd" title="ノートを足す">＋ ノート</button>
-  <button id="bColor" title="選んだノートの色を変える">色</button>
-  <button id="bDel" title="選んだものを消す (Delete)">消す</button>
-  <button id="bUndo" title="元に戻す (Ctrl+Z)">↶</button>
-  <button id="bRedo" title="やり直す (Ctrl+Shift+Z)">↷</button>
-  <button id="bFit" title="全体を見る">全体</button>
-  <button id="bSave" aria-haspopup="true">保存 ▾</button>
-  <button id="bOpen" aria-haspopup="true">開く ▾</button>
-</nav>
 
 <section id="list" hidden aria-label="ボード一覧">
   <div class="lhead"><h1>webbing</h1><div class="lact"><button id="lNew" class="primary">＋ 新しいボード</button><button id="lOpen">取り込む ▾</button></div></div>

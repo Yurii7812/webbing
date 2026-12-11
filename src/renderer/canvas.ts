@@ -117,6 +117,8 @@ export interface CanvasHost {
   jump?(target: string, from: string): void;
   /** 線の種類ごとのいつもの色(0 = 決めていない) */
   kindColor?(kind: LinkKind): number;
+  /** 消してよいか(共有ボードで、ほかの人が書いたものは消せない)。無ければ全部消せる */
+  canDelete?(id: string): boolean;
   /** 線の設定の画面(種類ごとのいつもの色) */
   openLineSettings?(): void;
   /** ノートの文章を引用するとき、ノートのその所に目印を付ける(付けられなければ null)。2026-11-26 修正14 */
@@ -164,7 +166,7 @@ const LABEL_SIZES: [string, number][] = [["小", 12], ["ふつう(文章と同�
 const SPOT_W = 110;
 export const PRESET_COLORS = 8;
 /** webbing(グループ・ノート・タロットなどの PKM を使わない形)。true にすると、メニューとキーからそれらを外す */
-export const lite = { on: false };
+export const lite = { on: false, /** 文字の色・線の色は変えられない(背景色は選べる。webbing) */ fixedColors: false };
 /** 束ねたときに題にする文字の背景の色(0 = 切る)。アプリの設定から入れる(2026-11-26 修正13。初期値は赤 = 1) */
 export const groupPrefs = { titleFill: 1 };
 
@@ -231,6 +233,12 @@ export class Canvas {
   surround = false;
   /** 見るだけ(全体の画面の右側)。書く・動かす・消すはできない */
   readOnly = false;
+  /** 指での操作(webbing): 範囲選択の指 / 矢印を引く指 */
+  selectMode = false;
+  linkMode = false;
+  private lastTouch = false;
+  private touches = new Map<number, { x: number; y: number }>();
+  private pinch: { d: number; cx: number; cy: number } | null = null;
   private outerLayer: HTMLElement;
   private draft: Draft | null = null;
   private renderQueued = false;
@@ -1793,6 +1801,8 @@ export class Canvas {
   private bind(): void {
     const el = this.el;
     el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.style.touchAction = "none"; // 指の操作は、ブラウザの拡大・スクロールではなくボードの操作にする
+    this.bindPinch(el);
     el.addEventListener("pointerdown", (e) => this.onDown(e));
     const { signal } = this.pointerEvents;
     addEventListener("pointermove", (e) => this.onMove(e), { signal });
@@ -1911,7 +1921,77 @@ export class Canvas {
     return id && this.v.get(id)?.type === "group" ? id : null;
   }
 
+  /** 指 2 本: つまんで拡大・縮小、そのまま動かして移動 */
+  private bindPinch(el: HTMLElement): void {
+    const dist = () => {
+      const [a, b] = [...this.touches.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    };
+    el.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.pointerType !== "touch") return;
+        this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.touches.size >= 2) {
+          this.cancelDrag();
+          this.pinch = dist();
+          e.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
+    el.addEventListener(
+      "pointermove",
+      (e) => {
+        if (!this.touches.has(e.pointerId)) return;
+        this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!this.pinch || this.touches.size < 2) return;
+        const n = dist();
+        const r = el.getBoundingClientRect();
+        const z = Math.min(4, Math.max(0.1, this.view.z * (n.d / this.pinch.d)));
+        const k = z / this.view.z;
+        const px = this.pinch.cx - r.left, py = this.pinch.cy - r.top;
+        this.setView({ x: n.cx - r.left - (px - this.view.x) * k, y: n.cy - r.top - (py - this.view.y) * k, z });
+        this.pinch = n;
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
+    const end = (e: PointerEvent) => {
+      if (!this.touches.delete(e.pointerId)) return;
+      if (this.pinch) {
+        if (this.touches.size < 2) this.pinch = null;
+        e.stopImmediatePropagation();
+      }
+    };
+    el.addEventListener("pointerup", end, true);
+    el.addEventListener("pointercancel", end, true);
+  }
+  /** 途中のドラッグをやめる(指が 2 本になったとき) */
+  private cancelDrag(): void {
+    const d = this.drag;
+    if (!d) return;
+    if (d.kind === "rubber") d.box.remove();
+    else if (d.kind === "link") d.line.remove();
+    this.el.classList.remove("panning");
+    this.drag = null;
+    this.renderNow();
+  }
+  /** 今選んでいるものの操作メニュー(右クリックの代わり。指で使うボタン) */
+  openSelectionMenu(x: number, y: number): void {
+    if (this.readOnly) return;
+    if (this.edgeSel.size) {
+      const [k] = [...this.edgeSel];
+      const [f, t] = k.split(">");
+      return this.edgeMenu(f, t, x, y);
+    }
+    const id = [...this.selection][0];
+    if (id) return this.nodeMenu(id, x, y);
+    toast("先に、ボードの文字や線をタップして選んでください");
+  }
+
   private onDown(e: PointerEvent): void {
+    this.lastTouch = e.pointerType === "touch";
     if (e.button !== 0 && e.button !== 2) return;
     if (e.button === 0 && !e.ctrlKey && !this.pen.on && this.bodyBoardLink(e.target)) return;
     this.host.cardHover(null);
@@ -2076,6 +2156,12 @@ export class Canvas {
       }
       case "node-press": {
         if (!far) return;
+        if (this.lastTouch && !this.linkMode && !this.readOnly) {
+          // 指: ドラッグは移動(矢印を引くときは「矢印」を押してから)
+          this.drag = { kind: "right-node", id: d.id, sx: d.sx, sy: d.sy };
+          this.onMove(e);
+          return;
+        }
         this.commitDraft("esc");
         const line = svg("line", { class: "linkdrag" });
         this.edgesSvg.append(line);
@@ -2086,6 +2172,13 @@ export class Canvas {
       case "stroke-press":
       case "empty-press": {
         if (!far) return;
+        if (this.lastTouch && !this.selectMode && d.kind === "empty-press") {
+          // 指: 空いている所のドラッグは画面の移動(範囲選択は「選択」を押してから)
+          this.drag = { kind: "pan", sx: d.sx, sy: d.sy, vx: this.view.x, vy: this.view.y };
+          this.el.classList.add("panning");
+          this.onMove(e);
+          return;
+        }
         this.commitDraft("esc");
         // Shift+ドラッグ: 線だけを範囲で選ぶ(一部でも通っていれば。Ctrl も押すと足す。2026-11-24 修正8)
         const edgeMode = d.kind === "empty-press" && !!d.shift;
@@ -2705,6 +2798,12 @@ export class Canvas {
 
   /** 消す: 引用はこのグループから外すだけ(元のノードは消さない)。引用でないものはゴミ箱へ */
   deleteItems(ids: string[], tell = false): void {
+    if (this.host.canDelete) {
+      const ok = ids.filter((i) => this.host.canDelete!(i));
+      if (ok.length < ids.length) toast(T.cantDeleteOthers);
+      ids = ok;
+      if (!ids.length) return;
+    }
     const refs = ids.filter((i) => this.v.isRefIn(this.group, i));
     const own = ids.filter((i) => !refs.includes(i));
     this.v.tx(() => {
@@ -3017,6 +3116,7 @@ export class Canvas {
       return true;
     }
     if (e.ctrlKey && !e.shiftKey && k === "x" && ids.length) {
+      if (this.host.canDelete && !ids.every((i) => this.host.canDelete!(i))) return (toast(T.cantDeleteOthers), true);
       this.copySelection(ids, true);
       return true;
     }
@@ -3615,7 +3715,7 @@ export class Canvas {
     if (many) items.push({ label: T.selCount(ids.length), heading: true });
     items.push({ label: "", bar });
     const texts = ids.every((i) => this.v.get(i)?.type === "text" && !this.v.get(i)?.file && !this.v.get(i)?.paper);
-    items.push({ ...this.colorItem(ids), label: texts ? T.textColorShort : T.color });
+    if (!lite.fixedColors) items.push({ ...this.colorItem(ids), label: texts ? T.textColorShort : T.color });
     const fills = ids.filter((i) => this.fillable(i));
     if (fills.length) items.push({ ...this.fillItem(fills), label: T.fillShort });
     // ノート(チェックリスト・表も)の名前: 右クリックして R(題が無いものは、ここで付ける)
@@ -3985,16 +4085,17 @@ export class Canvas {
         { icon: "trash", label: T.edgeDelete, title: T.linkRemove + " (Delete)", danger: true, action: () => this.removeEdges(keys) },
       ],
     });
-    items.push({
-      label: T.color,
-      swatches: Array.from({ length: PRESET_COLORS + 1 }, (_, c) => ({ color: c, title: c ? `${T.color} ${c}` : T.colorDefault, active: c === color, action: () => set({ color: c }) })),
-    });
+    if (!lite.fixedColors)
+      items.push({
+        label: T.color,
+        swatches: Array.from({ length: PRESET_COLORS + 1 }, (_, c) => ({ color: c, title: c ? `${T.color} ${c}` : T.colorDefault, active: c === color, action: () => set({ color: c }) })),
+      });
     items.push({ label: T.linkKind, heading: true });
     for (const k of NEW_LINK_KINDS) items.push({ label: T.kinds[k], preview: kindPreview(k), checked: kind === k, action: () => set({ kind: k }) });
     // 古い種類(太線・対立)の線は、そのまま見せる(選び直すと新しい種類になる)
     if (kind && !NEW_LINK_KINDS.includes(kind)) items.push({ label: T.kinds[kind] + T.oldKind, preview: kindPreview(kind), checked: true, disabled: true });
     // 線の設定(種類ごとのいつもの色を、1 つずつ決める画面。2026-11-24 利用者)
-    if (this.host.openLineSettings) items.push({ separator: true, label: "" }, { label: T.lineSettings, action: () => this.host.openLineSettings!() });
+    if (this.host.openLineSettings && !lite.fixedColors) items.push({ separator: true, label: "" }, { label: T.lineSettings, action: () => this.host.openLineSettings!() });
     showMenu(x, y, items);
   }
 

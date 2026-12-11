@@ -649,6 +649,7 @@ const JA = {
   // 知らせ
   cycleRefused: "グループの中に、そのグループ自身(またはその親)は入れられません。",
   rootLastParent: "ホームにしか入っていないノードは、ホームから外せません。",
+  cantDeleteOthers: "ほかの人が書いたものは消せません(動かすことはできます)",
   trashed: (n: number) => `${n} 件をゴミ箱(.trash/)へ移しました。Ctrl+Z で戻せます。`,
   movedInto: (name: string) => `「${name}」に入れました。`,
   addedInto: (name: string) => `「${name}」にも入れました。`,

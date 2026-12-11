@@ -14,7 +14,7 @@ else
   mkdir -p "$(dirname "$DIR")"
   git clone --depth 1 https://github.com/Yurii7812/webbing.git "$DIR"
 fi
-(cd "$DIR" && npm install --no-audit --no-fund && node build.mjs)
+(cd "$DIR" && npm install --no-audit --no-fund && { [ -x node_modules/electron/dist/electron ] || node node_modules/electron/install.js; } && node build.mjs)
 mkdir -p "$HOME/.local/bin"
 cat > "$HOME/.local/bin/webbing" <<LAUNCH
 #!/bin/sh
@@ -22,6 +22,7 @@ cat > "$HOME/.local/bin/webbing" <<LAUNCH
 if [ "\${1:-}" = "--update" ]; then
   curl -fsSL https://raw.githubusercontent.com/Yurii7812/webbing/main/install/bootstrap.sh | sh; exit \$?
 fi
+[ -x "$DIR/node_modules/electron/dist/electron" ] || { echo "Electron が未取得です。取り直します…"; (cd "$DIR" && node node_modules/electron/install.js) || exit 1; }
 exec "$DIR/node_modules/electron/dist/electron" "$DIR" "\$@"
 LAUNCH
 chmod +x "$HOME/.local/bin/webbing"

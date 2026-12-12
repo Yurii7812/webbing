@@ -176,6 +176,7 @@ export async function runGuest(code: string): Promise<void> {
     ]);
   });
   showPeople(c, me, cv, people);
+  c.onReconnecting = (on) => on && toast("つながりが切れたので、つなぎ直しています…", 4000);
   c.onEnd = (st) => {
     const done = h("button", { class: "btn primary", text: "OK" });
     const box = h("div", { class: "modal" }, h("div", { class: "modal-title", text: st ? "共有が終わりました" : "つながりが切れました" }), h("p", { class: "muted small", text: "「持ち帰る」からボードを .canvas または .md で保存できます。" }), h("div", { class: "row-end" }, done));

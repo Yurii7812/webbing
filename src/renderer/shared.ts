@@ -32,6 +32,9 @@ export class SharedClient {
   private ws: WebSocket | null = null;
   private ended = false;
   private lastCursor = 0;
+  private reconnecting = false;
+  /** つなぎ直している間 true(画面に「つなぎ直しています」を出すため) */
+  onReconnecting: (on: boolean) => void = () => {};
 
   constructor(
     readonly url: string,
@@ -73,11 +76,8 @@ export class SharedClient {
       ws.onopen = () => ws.send(JSON.stringify({ t: "hello", code: this.code, person: { ...this.me, via: this.via } }));
       ws.onerror = () => !welcomed && (clearTimeout(timer), ng(new Error("つながりませんでした")));
       ws.onclose = () => {
-        if (!welcomed) return;
-        if (!this.ended) {
-          this.ended = true;
-          this.onEnd(null);
-        }
+        if (!welcomed || this.ws !== ws) return;
+        if (!this.ended) void this.reconnect();
       };
       ws.onmessage = (ev) => {
         let m: { t: string; [k: string]: unknown };
@@ -117,6 +117,34 @@ export class SharedClient {
         }
       };
     });
+  }
+
+  /** 途中で切れたら(回線・トンネルの都合)、1 分ほどつなぎ直す。だめなら終わり(onEnd(null)) */
+  private async reconnect(): Promise<void> {
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    this.onReconnecting(true);
+    const until = Date.now() + 60000;
+    try {
+      while (!this.ended) {
+        try {
+          this.sync?.close();
+          await this.connectOnce();
+          this.onPeople();
+          return;
+        } catch (e) {
+          if ((e as Error).message === DENIED || Date.now() > until) break;
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+      if (!this.ended) {
+        this.ended = true;
+        this.onEnd(null);
+      }
+    } finally {
+      this.reconnecting = false;
+      this.onReconnecting(false);
+    }
   }
 
   private send(ops: Op[]): void {

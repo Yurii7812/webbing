@@ -411,6 +411,7 @@ async function startShare(): Promise<void> {
     await client.connect();
     hosting = { client, info };
     client.onEnd = () => void stopShare(true).then(() => toast("共有が切れました"));
+    client.onReconnecting = (on) => on && toast("つながりが切れたので、つなぎ直しています…", 4000);
     showPeople(client, me, cv, peopleEl);
     setSharing(true);
     showInvite();

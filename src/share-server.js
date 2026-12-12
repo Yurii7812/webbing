@@ -78,8 +78,12 @@ class ShareServer {
         res.end(body);
       });
     });
+    // Node の HTTP サーバーは、受け付けに 5 分（requestTimeout）の制限があり、つないだままの WebSocket まで切ることがある
+    http_.requestTimeout = 0;
     const wss = new WebSocketServer({ server: http_, path: '/ws', maxPayload: 8 * 1024 * 1024 });
     wss.on('connection', ws => this.onConnection(ws));
+    // 何もしないでいると、トンネル（Cloudflare）や途中の機械が「使われていない」と見て切る。25 秒ごとに合図を送る
+    this.beat = setInterval(() => { for (const c of this.clients) if (c.ws.readyState === 1) { try { c.ws.ping(); } catch {} } }, 25000);
     await new Promise(ok => http_.listen(0, '0.0.0.0', ok));
     this.http = http_; this.wss = wss;
     const port = http_.address().port, lan = lanAddress();
@@ -147,6 +151,7 @@ class ShareServer {
     this.clients.clear();
     if (this.wss) this.wss.close();
     if (this.http) { this.http.closeAllConnections?.(); this.http.close(); }
+    if (this.beat) { clearInterval(this.beat); this.beat = null; }
     if (this.tunnel) this.tunnel.kill();
     this.http = this.wss = this.tunnel = this.info = null;
   }

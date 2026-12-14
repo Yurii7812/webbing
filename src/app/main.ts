@@ -10,7 +10,6 @@ import { languageOfBrowser, setLanguage, T } from "../renderer/strings";
 import { buildSvg } from "../renderer/exporter";
 import { fillVault, isCompact, toCompact, type Compact } from "./compact";
 import { kindColor, lineSettings, manualButton, touchButtons } from "./touchui";
-import { authorOf } from "../core/session";
 import { askMe, loadMe, runGuest, showPeople } from "./collab";
 import { SharedClient } from "../renderer/shared";
 import { boardOf } from "../core/session";
@@ -189,12 +188,10 @@ function mount(files: FileEntry[], view: View | undefined, id: string, title: st
       onSelectionChange: () => {},
       kindColor,
       openLineSettings: () => lineSettings(() => cv?.requestRender()),
-      // 共有中は、ほかの人が書いたものは消せない(自分の・共有の前からあるものは消せる)
-      canDelete: (id) => {
-        if (!hosting) return true;
-        const by = authorOf(v.get(id));
-        return !by || by === hosting.client.me.pid;
-      },
+      // このアプリで共有を開いた人(オーナー)は、ほかの人が書いたものも直せるし消せる。
+      // 参加した人の側(collab.ts)は、自分が書いたものだけ
+      canDelete: () => true,
+      canEditText: () => true,
     },
     wrap,
   );

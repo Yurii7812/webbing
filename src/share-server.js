@@ -8,6 +8,8 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const dns = require('dns');
+const https = require('https');
 const { WebSocketServer } = require('ws');
 
 const PALETTE = ['#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0090ff', '#6e56cf', '#d6409f'];
@@ -49,6 +51,42 @@ async function downloadCloudflared(dest) {
   fs.renameSync(dest + '.part', dest);
 }
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/**
+ * トンネルの URL が、外から本当に開けるようになるまで待つ。
+ * cloudflared は URL を先に出すが、そのときはまだ名前(DNS)が引けないことが多い。
+ * その間に相手が開くと「サイトにアクセスできません」になり、しかも「無い」という答えが
+ * 相手のスマホや回線の側にしばらく残る(つなぎ直しても開けない)。だから使えるようになってから招待を見せる。
+ * 確かめる側(この PC)の DNS の控えを汚さないよう、名前は公開 DNS(1.1.1.1 など)に直接聞く。
+ */
+async function waitReachable(url, ms = 60000) {
+  const host = new URL(url).hostname;
+  const r = new dns.promises.Resolver({ timeout: 4000, tries: 1 });
+  r.setServers(['1.1.1.1', '8.8.8.8', '1.0.0.1']);
+  const end = Date.now() + ms;
+  let why = '';
+  while (Date.now() < end) {
+    let ip = null;
+    try { ip = (await r.resolve4(host))[0]; }
+    catch (e) {
+      why = 'DNS ' + (e.code || e.message);
+      // 公開 DNS に聞けない回線(UDP 53 が止められているなど)では、この PC の DNS で引く
+      if (!/NOTFOUND|NODATA/.test(why)) { try { ip = (await dns.promises.lookup(host, { family: 4 })).address; } catch { /* 次へ */ } }
+    }
+    if (ip) {
+      const status = await new Promise(ok => {
+        const q = https.get({ host: ip, servername: host, headers: { host }, path: '/', timeout: 8000 }, res => { res.resume(); ok(res.statusCode); });
+        q.on('timeout', () => q.destroy(new Error('timeout')));
+        q.on('error', e => ok(e.code || e.message));
+      });
+      if (status === 200) return;
+      why = 'HTTP ' + status;
+    }
+    await sleep(2000);
+  }
+  throw new Error('トンネルはできましたが、外から開けるようになりませんでした(' + why + ')');
+}
+
 function findCloudflared(binDir) {
   const exe = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
   const home = os.homedir();
@@ -88,29 +126,64 @@ class ShareServer {
     this.http = http_; this.wss = wss;
     const port = http_.address().port, lan = lanAddress();
     const info = { invite: null, lanInvite: lan ? `http://${lan}:${port}/#${this.code}` : null, local: `ws://127.0.0.1:${port}/ws`, code: this.code };
-    // 作ったばかりのトンネルは、混み合うと断られる(429)ので、何度かやり直す
-    for (let k = 0; k < 4 && !info.invite; k++) {
-      try { info.invite = `${await this.openTunnel(port)}/#${this.code}`; delete info.tunnelError; }
-      catch (e) { info.tunnelError = e.message; if (!/429/.test(e.message)) break; await new Promise(r => setTimeout(r, 8000)); }
-    }
+    this.port = port;
     this.info = info;
+    await this.makeInvite();
     return info;
+  }
+
+  /** 外からの招待を作る。作ったばかりのトンネルは、混み合うと断られる(429)ので、何度かやり直す */
+  async makeInvite() {
+    const info = this.info;
+    for (let k = 0; k < 4; k++) {
+      try { info.invite = `${await this.openTunnel(this.port)}/#${this.code}`; delete info.tunnelError; return; }
+      catch (e) { info.invite = null; info.tunnelError = e.message; if (!/429/.test(e.message) || !this.info) return; await sleep(8000); }
+    }
+  }
+
+  /** 今の招待。トンネルが途中で止まっていたら作り直す(URL は変わる) */
+  async current() {
+    if (!this.info) return null;
+    if (this.lost && !this.reopening) { this.lost = false; this.reopening = this.makeInvite().finally(() => { this.reopening = null; }); }
+    if (this.reopening) await this.reopening;
+    return this.info;
   }
 
   async openTunnel(port) {
     let cmd = findCloudflared(this.binDir);
     if (!cmd) { cmd = path.join(this.binDir, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'); await downloadCloudflared(cmd); }
-    return new Promise((ok, ng) => {
-      let done = false, last = '';
-      const p = spawn(cmd, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
-      this.tunnel = p;
+    if (this.tunnel) { try { this.tunnel.kill(); } catch {} }
+    const p = spawn(cmd, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+    this.tunnel = p;
+    let up = false, url = null, last = '';
+    // URL が出て、Cloudflare とのつながりが 1 本できる(Registered tunnel connection)まで待つ
+    const url_ = await new Promise((ok, ng) => {
+      let done = false, registered = false;
       const fin = (e, u) => { if (done) return; done = true; clearTimeout(t); if (e) { try { p.kill(); } catch {} ng(e); } else ok(u); };
-      const t = setTimeout(() => fin(new Error('トンネルの URL が出ませんでした(インターネットにつながっているか確かめてください)')), 30000);
-      const look = b => { last = b.toString().trim().split('\n').pop().slice(-160); const m = /https:\/\/[-a-z0-9]+\.trycloudflare\.com/.exec(b.toString()); if (m) fin(null, m[0]); };
+      const t = setTimeout(() => fin(new Error(url ? 'Cloudflare とつながりませんでした' : 'トンネルの URL が出ませんでした(インターネットにつながっているか確かめてください)')), 45000);
+      const look = b => {
+        const s = b.toString();
+        last = s.trim().split('\n').pop().slice(-160);
+        const m = /https:\/\/[-a-z0-9]+\.trycloudflare\.com/.exec(s);
+        if (m && !url) url = m[0];
+        if (/Registered tunnel connection/i.test(s)) registered = true;
+        if (url && registered) fin(null, url);
+      };
       p.stdout.on('data', look); p.stderr.on('data', look);
       p.on('error', () => fin(new Error('cloudflared を起動できません')));
       p.on('exit', () => fin(new Error('cloudflared が止まりました: ' + last)));
     });
+    // 使えるようになったあとで止まったら、招待を消す(次に「招待を見る」で作り直す)
+    p.on('exit', () => {
+      if (this.tunnel !== p || !up || !this.info) return;
+      this.tunnel = null; this.lost = true; this.info.invite = null; this.info.tunnelError = 'トンネルが止まりました: ' + last;
+      this.onChange?.(this.info);
+      this.current().then(i => i && this.onChange?.(i));
+    });
+    try { await waitReachable(url_); }
+    catch (e) { try { p.kill(); } catch {} throw e; }
+    up = true;
+    return url_;
   }
 
   onConnection(ws) {
@@ -152,8 +225,9 @@ class ShareServer {
     if (this.wss) this.wss.close();
     if (this.http) { this.http.closeAllConnections?.(); this.http.close(); }
     if (this.beat) { clearInterval(this.beat); this.beat = null; }
-    if (this.tunnel) this.tunnel.kill();
-    this.http = this.wss = this.tunnel = this.info = null;
+    const tun = this.tunnel; this.info = null;
+    if (tun) tun.kill();
+    this.http = this.wss = this.tunnel = this.info = null; this.onChange = null;
   }
 }
 

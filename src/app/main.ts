@@ -357,7 +357,7 @@ async function copyLink(): Promise<void> {
 }
 // ---------- 共有(いっしょに書く)----------
 interface ShareInfo { invite: string | null; lanInvite: string | null; local: string; code: string; tunnelError?: string }
-const shareApi = (window as unknown as { webbingShare?: { start(s: unknown): Promise<ShareInfo>; stop(): Promise<void> } }).webbingShare;
+const shareApi = (window as unknown as { webbingShare?: { start(s: unknown): Promise<ShareInfo>; stop(): Promise<void>; info?(): Promise<ShareInfo | null>; onChanged?(cb: (i: ShareInfo) => void): void } }).webbingShare;
 let hosting: { client: SharedClient; info: ShareInfo } | null = null;
 function setSharing(on: boolean): void {
   shareBtn.textContent = on ? "共有中" : "共有";
@@ -374,7 +374,10 @@ async function stopShare(silent = false): Promise<void> {
   await shareApi?.stop();
   if (!silent) toast("共有を終えました(ボードは手元に残っています)");
 }
-function showInvite(): void {
+async function showInvite(): Promise<void> {
+  if (!hosting) return;
+  // トンネルが止まっていたら作り直してから見せる(URL が変わる)
+  try { const i = await shareApi?.info?.(); if (i && hosting) hosting.info = i; } catch { /* 前の情報で見せる */ }
   if (!hosting) return;
   const { info } = hosting;
   const url = info.invite ?? info.lanInvite ?? "";
@@ -399,10 +402,10 @@ function showInvite(): void {
 async function startShare(): Promise<void> {
   if (!cv) return;
   if (!shareApi) return void copyLink(); // ブラウザ版は、データ入りのリンクを送る形
-  if (hosting) return showInvite();
+  if (hosting) return void showInvite();
   const me = loadMe() ?? (await askMe("共有をはじめる", "はじめる"));
   cv.commitDraft("esc");
-  toast("共有の準備中…(初回は少し時間がかかります)", 9000);
+  toast("共有の準備中…(外から開けるようになるのを確かめるので、30 秒〜1 分ほどかかります)", 60000);
   try {
     const state = boardOf(v);
     state.title = curTitle;
@@ -414,7 +417,14 @@ async function startShare(): Promise<void> {
     client.onReconnecting = (on) => on && toast("つながりが切れたので、つなぎ直しています…", 4000);
     showPeople(client, me, cv, peopleEl);
     setSharing(true);
-    showInvite();
+    shareApi.onChanged?.((i) => {
+      if (!hosting) return;
+      const was = hosting.info.invite;
+      hosting.info = i;
+      if (!i.invite && was) toast("外からの招待が切れました。作り直しています…", 6000);
+      else if (i.invite && i.invite !== was) toast("外からの招待を作り直しました(URL が変わりました)。「共有中」から新しい URL を送ってください", 9000);
+    });
+    void showInvite();
   } catch (e) {
     await shareApi.stop();
     toast("共有をはじめられませんでした: " + ((e as Error).message || e), 5000);

@@ -2,7 +2,14 @@ const { app, BrowserWindow, shell, session, ipcMain } = require('electron');
 const path = require('path');
 const { ShareServer } = require('./src/share-server');
 let share = null;
-ipcMain.handle('share:start', (_e, state) => (share ??= new ShareServer(path.join(app.getPath('userData'), 'bin'), path.join(__dirname, 'dist'))).start(state));
+ipcMain.handle('share:start', (e, state) => {
+  share ??= new ShareServer(path.join(app.getPath('userData'), 'bin'), path.join(__dirname, 'dist'));
+  // トンネルが止まって作り直したら、画面に新しい招待を知らせる
+  const wc = e.sender;
+  share.onChange = info => { if (!wc.isDestroyed()) wc.send('share:changed', info); };
+  return share.start(state);
+});
+ipcMain.handle('share:info', () => share?.current() ?? null);
 ipcMain.handle('share:stop', async () => { if (share) { const s = share; share = null; await s.stop(); } });
 app.on('before-quit', () => { share?.stop(); });
 function create() {
